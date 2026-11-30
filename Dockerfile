@@ -17,15 +17,24 @@ ENV PUBLIC_OPENPANEL_CLIENT_ID=$PUBLIC_OPENPANEL_CLIENT_ID
 
 RUN pnpm build
 
-FROM nginx:stable AS runner
+# OpenResty provides NGINX + LuaJIT required by crowdsec-nginx-bouncer
+FROM openresty/openresty:bookworm AS runner
 
-# needed for the healthcheck
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl \
+ && apt-get install -y --no-install-recommends curl git ca-certificates luarocks \
+ && luarocks install lua-resty-http \
+ && git clone --depth 1 https://github.com/crowdsecurity/cs-nginx-bouncer.git /tmp/cs-nginx-bouncer \
+ && mkdir -p /usr/local/openresty/lualib/plugins/crowdsec /etc/crowdsec/bouncers \
+ && cp -r /tmp/cs-nginx-bouncer/lua-mod/lib/* /usr/local/openresty/lualib/plugins/crowdsec/ \
+ && cp /tmp/cs-nginx-bouncer/nginx/crowdsec_nginx.conf /usr/local/openresty/nginx/conf/conf.d/crowdsec_nginx.conf \
+ && cp /tmp/cs-nginx-bouncer/lua-mod/config_example.conf /etc/crowdsec/bouncers/crowdsec-nginx-bouncer.conf \
+ && rm -rf /tmp/cs-nginx-bouncer \
+ && apt-get purge -y git luarocks \
+ && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/*
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=builder /app/build/ /usr/share/nginx/html/
+COPY nginx.conf /usr/local/openresty/nginx/conf/conf.d/default.conf
+COPY --from=builder /app/build/ /usr/local/openresty/nginx/html/
 
 EXPOSE 80
 

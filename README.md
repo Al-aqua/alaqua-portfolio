@@ -52,3 +52,21 @@ npm run build
 ```
 
 You can preview the production build with `npm run preview`.
+
+## Deployment (Docker / Coolify)
+
+The image serves the static build with OpenResty and includes the
+[CrowdSec nginx bouncer](https://github.com/crowdsecurity/cs-nginx-bouncer).
+
+Runtime environment variables:
+
+| Variable            | Default                | Description                                                                                             |
+| ------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------- |
+| `CROWDSEC_API_KEY`  | _(unset)_              | Bouncer API key from `cscli bouncers add ...`. If unset, the container starts with the bouncer disabled. |
+| `CROWDSEC_LAPI_URL` | `http://crowdsec:8080` | CrowdSec Local API URL reachable from the container.                                                    |
+
+The bouncer config is generated from these values at startup. To use a custom
+config instead, mount it at `/etc/crowdsec/bouncers/crowdsec-nginx-bouncer.conf`.
+
+Upstream bouncer versions are pinned with the `CROWDSEC_NGINX_BOUNCER_VERSION`
+and `CROWDSEC_LUA_BOUNCER_VERSION` build args in the `Dockerfile`.
